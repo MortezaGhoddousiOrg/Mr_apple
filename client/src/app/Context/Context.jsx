@@ -8,271 +8,226 @@ const Context = createContext();
 
 export function AuthProvider({ children }) {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
-
   const [productbuy, setProductBuy] = useState([]);
+  const [notif, setNotif] = useState(null);
 
-  // const [addedItems, setAddedItems] = useState([]);
-
-  const [notif, setNotif] = useState({
-    message: "",
-    type: "",
-  });
-
-  // const [phone, setPhone] = useState();
-  const [userId, setUserId] = useState();
   const [dataForm, setDataForm] = useState({
-    firstName: "dfgdfgdg",
-    lastName: "dfgdg",
-    phone: "1323212132",
-    postalCode: "dfgdgdg",
-    address: "dgdgdfgdg",
+    firstname: "",
+    lastname: "",
+    phone: "",
+    postal_code: "",
+    address: "",
   });
 
   const emptyForm = {
-    firstName: "",
-    lastName: "",
+    firstname: "",
+    lastname: "",
     phone: "",
-    postalCode: "",
+    postal_code: "",
     address: "",
   };
+
   const [initialData, setInitialData] = useState({});
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const validateForm = () => {
+    if (!dataForm.firstname?.trim()) return "لطفا نام را وارد کنید";
+    if (!dataForm.lastname?.trim()) return "لطفا نام خانوادگی را وارد کنید";
+    if (!dataForm.phone?.trim()) return "لطفا شماره تلفن را وارد کنید";
+    if (!dataForm.postal_code?.trim()) return "لطفا کد پستی را وارد کنید";
+    if (!dataForm.address?.trim()) return "لطفا آدرس را وارد کنید";
+    return null;
+  };
+
+  useEffect(() => {
+    checkAuth();
+  }, []);
+
+  const checkAuth = async () => {
+    try {
+      const res = await api.get("/api/auth/me/");
+      setDataForm(res.data);
+      setInitialData(res.data);
+      setIsLoggedIn(true);
+    } catch {
+      setIsLoggedIn(false);
+    } finally {
+      setAuthLoading(false);
+    }
+  };
 
   const saveOrUpdateUser = async (updatedData) => {
     try {
-      const hasProfile = !!(initialData?.id || initialData?.userId);
-
-      if (!hasProfile) {
-        const res = await api.post("/auth/me/", updatedData);
-        setDataForm(res.data);
-        setInitialData(res.data);
-        return "created";
-      }
-
-      const changed =
-        (initialData.firstName || "") !== (updatedData.firstName || "") ||
-        (initialData.lastName || "") !== (updatedData.lastName || "") ||
-        (initialData.phone || "") !== (updatedData.phone || "") ||
-        (initialData.postalCode || "") !== (updatedData.postalCode || "") ||
-        (initialData.address || "") !== (updatedData.address || "");
-
-      if (!changed) return;
-
-      const id = initialData.id ?? initialData.userId;
-
-      const res = await api.put(`/auth/me/${id}`, updatedData);
-      setDataForm(res.data);
-      setInitialData(res.data);
-      return;
+      const res = await api.put("/api/auth/me/", updatedData);
+      setDataForm(res.data.data);
+      setInitialData(res.data.data);
     } catch (err) {
-      // console.error(err);
+      console.error(err);
     }
   };
 
   const sendCode = async (phone) => {
-    const res = await api.post("/auth/send-code/", { phone });
+    const res = await api.post("/api/auth/send-code/", { phone });
     return res.data;
   };
 
   const verifyCode = async (phone, code) => {
-    const res = await api.post("/auth/verify-code/", {
-      phone,
-      code,
-    });
+    try {
+      // 1) تایید ورود کاربر
+      await api.post("/api/auth/verify-code/", {
+        phone,
+        code,
+      });
 
-    const userData = res.data;
+      // 2) اول کاربر را لاگین کن
+      // حتی اگر انتقال سبد مشکل داشت، ورود خراب نشود
+      await checkAuth();
 
-    if (userData?.userId) {
-      setUserId(userData.userId);
-      localStorage.setItem("userId", userData.userId);
-      setIsLoggedIn(true);
+      // 3) انتقال سبد مهمان به حساب کاربر
+      await syncLocalCartToServer();
+
+      return true;
+    } catch (err) {
+      console.error("Login error:", err);
+      throw err;
     }
-
-    return userData;
   };
 
-  useEffect(() => {
-    if (!userId) return;
-
-    const dataUser = async () => {
-      try {
-        const res = await api.get("/auth/me/", {
-          params: { userId },
-        });
-        setDataForm(res.data);
-        setInitialData(res.data);
-      } catch (err) {
-        // console.log(err);
-      }
-    };
-
-    dataUser();
-  }, [userId]);
-
-  // برای ست کردن آیکن داخل هدر لاگین 
-  useEffect(() => {
-  const savedUserId = localStorage.getItem("user");
-
-  if (savedUserId) {
-    setUserId(savedUserId);
-    setIsLoggedIn(true);
-  }
-}, []);
-
-
-  // خواندن سبد خرید برای مهمان و بعد از لاگین ست کردن با بک اند
   const loadCart = async () => {
     try {
-      if (userId) {
-        const res = await api.get(`/api/orders/cart/${userId}`);
+      if (isLoggedIn) {
+        const res = await api.get("/api/orders/cart/");
         setProductBuy(res?.data?.items || []);
       } else {
         const localCart = localStorage.getItem("cart");
         setProductBuy(localCart ? JSON.parse(localCart) : []);
       }
     } catch (err) {
-      // console.error("خطا در دریافت سبد خرید:", err);
+      console.error("خطا در دریافت سبد خرید:", err);
       setProductBuy([]);
     }
   };
 
-  // افزودن محصول به سبد خرید
   const addToCart = async (item) => {
     try {
-      if (userId) {
-        await api.post("/api/orders/cart/add", {
-          userId,
-          productId: item.id,
+      if (isLoggedIn) {
+        await api.post("/api/orders/cart/add/", {
+          product_id: item.id,
+          quantity: 1,
         });
-
         await loadCart();
       } else {
         const localCart = JSON.parse(localStorage.getItem("cart") || "[]");
-
-        const isAlreadyAdded = localCart.some((p) => p.id === item.id);
+        const isAlreadyAdded = localCart.some((p) => p.product_id === item.id);
         if (isAlreadyAdded) return;
 
-        const updatedCart = [...localCart, { ...item, qty: 1 }];
-
+        const updatedCart = [
+          ...localCart,
+          { ...item, product_id: item.id, cart_quantity: 1 },
+        ];
         localStorage.setItem("cart", JSON.stringify(updatedCart));
         setProductBuy(updatedCart);
       }
-
       return { success: true };
     } catch (err) {
-      // console.error("خطا در افزودن به سبد خرید:", err);
-      throw err;
+      console.log(err);
     }
   };
 
-  // حذف محصول از سبد خرید
+  const syncLocalCartToServer = async () => {
+    const cart = JSON.parse(localStorage.getItem("cart") || "[]");
+
+    if (!cart.length) return;
+
+    const failedItems = [];
+
+    for (const item of cart) {
+      try {
+        await api.post("/api/orders/cart/add/", {
+          product_id: item.product_id,
+          quantity: item.cart_quantity,
+        });
+      } catch (err) {
+        console.log("این محصول منتقل نشد:", item.product_id);
+
+        failedItems.push(item);
+      }
+    }
+
+    // اگر محصول خراب وجود داشت فقط همان را نگه دار
+    if (failedItems.length) {
+      localStorage.setItem("cart", JSON.stringify(failedItems));
+    } else {
+      localStorage.removeItem("cart");
+    }
+
+    await loadCart();
+  };
+
   const removeFromCart = async (productId) => {
     try {
-      if (userId) {
-        await api.delete("/api/orders/cart/remove", {
-          data: {
-            userId,
-            productId,
-          },
-        });
-
+      if (isLoggedIn) {
+        await api.post("/api/orders/cart/remove/", { product_id: productId });
         await loadCart();
       } else {
         const localCart = JSON.parse(localStorage.getItem("cart") || "[]");
-        const updatedCart = localCart.filter((item) => item.id !== productId);
-
+        const updatedCart = localCart.filter(
+          (item) => item.product_id !== productId,
+        );
         localStorage.setItem("cart", JSON.stringify(updatedCart));
         setProductBuy(updatedCart);
       }
-
       return { success: true };
     } catch (err) {
-      // console.error("خطا در حذف از سبد خرید:", err);
       throw err;
     }
   };
 
-  // بروزرسانی تعداد محصول
   const updateQuantity = async (productId, qty) => {
     try {
       const safeQty = Math.max(qty, 1);
 
-      if (userId) {
-        await api.put("/api/orders/cart/update-qty", {
-          userId,
-          productId,
-          qty: safeQty,
+      if (isLoggedIn) {
+        await api.post("/api/orders/cart/update/", {
+          product_id: productId,
+          quantity: safeQty,
         });
-
         await loadCart();
       } else {
         const localCart = JSON.parse(localStorage.getItem("cart") || "[]");
-
         const updatedCart = localCart.map((item) =>
-          item.id === productId ? { ...item, qty: safeQty } : item,
+          item.product_id === productId
+            ? { ...item, cart_quantity: safeQty }
+            : item,
         );
-
         localStorage.setItem("cart", JSON.stringify(updatedCart));
         setProductBuy(updatedCart);
       }
-
       return { success: true };
     } catch (err) {
-      // console.error("خطا در بروزرسانی تعداد محصول:", err);
       throw err;
     }
   };
 
-  // انتقال سبد مهمان به سرور بعد از لاگین
-  const syncLocalCartToServer = async () => {
-    if (!userId) return;
-
-    try {
-      const localCart = JSON.parse(localStorage.getItem("cart") || "[]");
-      if (!localCart.length) return;
-
-      await api.post("/api/orders/cart/sync", {
-        userId,
-        items: localCart.map((item) => ({
-          productId: item.id,
-          qty: item.qty || 1,
-        })),
-      });
-
-      localStorage.removeItem("cart");
-      await loadCart();
-    } catch (err) {
-      // console.error("خطا در sync سبد خرید local با سرور:", err);
-    }
-  };
-
-  // وقتی یوسر آیدی تغییر می کند سبد لود بشه
   useEffect(() => {
-    loadCart();
-  }, [userId]);
-
-  // اگر کاربر لاگین شد سبد خرید رو منتقل کن به بک اند
-  useEffect(() => {
-    if (userId) {
-      syncLocalCartToServer();
+    if (authLoading) return;
+    if (isLoggedIn) {
+      loadCart();
+    } else {
+      const localCart = localStorage.getItem("cart");
+      setProductBuy(localCart ? JSON.parse(localCart) : []);
     }
-  }, [userId]);
+  }, [isLoggedIn, authLoading]);
 
   const logout = () => {
-    localStorage.removeItem("user");
-    localStorage.removeItem("userId");
-    localStorage.removeItem("tempPhone");
-
-    // setIsLoggedIn(false);
-    setUserId(null);
+    setIsLoggedIn(false);
     setDataForm(emptyForm);
     setInitialData(emptyForm);
 
-    // اگر لاگ اوت کرد دوباره برگرده به حالت مهمان
     try {
       const localCart = localStorage.getItem("cart");
       setProductBuy(localCart ? JSON.parse(localCart) : []);
-    } catch (err) {
-      // console.log(err);
+    } catch {
       setProductBuy([]);
     }
   };
@@ -282,19 +237,9 @@ export function AuthProvider({ children }) {
       isLoggedIn,
       setIsLoggedIn,
       logout,
-
       productbuy,
-      // setProductBuy,
-
-      // addedItems,
-      // setAddedItems,
-
-      userId,
-      setUserId,
-
       dataForm,
       setDataForm,
-
       sendCode,
       saveOrUpdateUser,
       verifyCode,
@@ -302,11 +247,13 @@ export function AuthProvider({ children }) {
       removeFromCart,
       updateQuantity,
       loadCart,
-
+      syncLocalCartToServer,
+      authLoading,
       notif,
       setNotif,
+      validateForm,
     }),
-    [isLoggedIn, productbuy, userId, dataForm, notif],
+    [isLoggedIn, productbuy, dataForm, notif],
   );
 
   return <Context.Provider value={value}>{children}</Context.Provider>;

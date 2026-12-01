@@ -1,22 +1,45 @@
 "use client";
 
-import React from "react";
-import { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import styles from "@/app/ContentBox/Contentbox.module.css";
 
 export default function Contentbox() {
   const [isOpen, setIsOpen] = useState(false);
+  
+  const boxRef = useRef(null);
+  const buttonRef = useRef(null);
 
-  const phoneNumber = "0513-1234-567";
-  const address = "مشهد، برج آبان، طبقه منفی ۱";
-  const instagramLink = "https://www.instagram.com/apple_store_iran_official/";
+  const phoneNumber = "0519-100-1631";
+  const address = "مشهد، برج آبان، طبقه منفی ۱، مستر اپل";
+  const instagramLink = "https://www.instagram.com/pezhman_gorgani_apple/";
+  const instagramUsername = "pezhman_gorgani_apple";
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (
+        boxRef.current && !boxRef.current.contains(event.target) &&
+        buttonRef.current && !buttonRef.current.contains(event.target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isOpen]);
 
   return (
     <>
       <AnimatePresence>
         {isOpen && (
           <motion.div
+            ref={boxRef}
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -101,7 +124,10 @@ export default function Contentbox() {
                   <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
                   <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
                 </svg>
-                <span>اینستاگرام</span>
+                <div className={styles.instagramTextWrapper}>
+                  <span>اینستاگرام</span>
+                  <span className={styles.instagramSubText}>{instagramUsername}</span>
+                </div>
               </a>
             </div>
           </motion.div>
@@ -109,10 +135,11 @@ export default function Contentbox() {
       </AnimatePresence>
 
       <motion.button
+        ref={buttonRef}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
         className={`${styles.toggleButton} btnGlass`}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => setIsOpen((prev) => !prev)}
         aria-label={isOpen ? "بستن" : "تماس"}
       >
         {isOpen ? (

@@ -3,26 +3,32 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/app/Context/Context";
 import styles from "@/app/ProductBuy/DetailUserBuy/DetailUserBuy.module.css";
+import { api } from "@/app/config";
+import { useRouter } from "next/navigation";
+import Code from "@/app/Login/Code/Code";
 
 export default function CheckoutFormPopup({
   isOpen,
   onClose,
   onSubmitSuccess,
 }) {
-  // const [form, setForm] = useState({
-  //   firstName: "",
-  //   lastName: "",
-  //   phone: "",
-  //   postalCode: "",
-  //   address: "",
-  // });
+  const router = useRouter();
 
-  const { dataForm, setDataForm, saveOrUpdateUser } = useAuth();
+  const {
+    dataForm,
+    setDataForm,
+    saveOrUpdateUser,
+    setNotif,
+    validateForm,
+    isLoggedIn,
+    sendCode,
+  } = useAuth();
+
+  const [code, setCode] = useState(false);
 
   useEffect(() => {
     if (isOpen && dataForm?.phone) {
       const cleanPhone = dataForm.phone.replace(/\D/g, "");
-
       if (cleanPhone !== dataForm.phone) {
         setDataForm((prev) => ({ ...prev, phone: cleanPhone }));
       }
@@ -53,21 +59,81 @@ export default function CheckoutFormPopup({
     setDataForm((prev) => ({ ...prev, [name]: value }));
   };
 
+  // ثبت سفارش و رفتن به درگاه
+  const submitOrder = async (formData) => {
+    await saveOrUpdateUser(formData);
+    const res = await api.get("/api/orders/create/");
+    router.push(res.data.payment_url);
+    setNotif({
+      id: Date.now(),
+      message: "سفارش با موفقیت ثبت شد",
+      type: "success",
+    });
+    onSubmitSuccess?.();
+    onClose?.();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    try {
-    // فقط تابع کانتکست را صدا می‌زنیم و تمام!
-    await saveOrUpdateUser(dataForm); 
-    
-    onSubmitSuccess?.(); // اطلاع به کامپوننت پدر برای رفتن به استپ بعد
-    onClose?.();
-  } catch (err) {
-    alert("خطا در ثبت اطلاعات");
-  }
+    if (!isLoggedIn) {
+      try {
+        localStorage.setItem("pendingCheckoutForm", JSON.stringify(dataForm));
+        await sendCode(dataForm.phone);
+        setNotif({
+          id: Date.now(),
+          message: "کد تایید برای شما ارسال شد",
+          type: "success",
+        });
+        setCode(true);
+      } catch (err) {
+        console.error(err);
+        setNotif({
+          id: Date.now(),
+          message: "خطا در ارسال، لطفا دوباره امتحان کنید",
+          type: "error",
+        });
+      }
+    } else {
+      const error = validateForm();
+      if (error) {
+        setNotif({ id: Date.now(), message: error, type: "error" });
+        return;
+      }
+
+      try {
+        await submitOrder(dataForm);
+      } catch (err) {
+        console.log(err);
+        setNotif({
+          id: Date.now(),
+          message: "خطا در ثبت سفارش",
+          type: "error",
+        });
+      }
+    }
   };
 
+  // بعد از verify کد — مستقیم سفارش ثبت کن
+  const handleLoginSuccess = async () => {
+    try {
+      const saved = localStorage.getItem("pendingCheckoutForm");
+      const formData = saved ? JSON.parse(saved) : dataForm;
+      localStorage.removeItem("pendingCheckoutForm");
 
+      setDataForm(formData);
+      await submitOrder(formData);
+    } catch (err) {
+      console.log(err);
+      // اگه خطا خورد فرم رو نشون بده
+      setCode(false);
+      setNotif({
+        id: Date.now(),
+        message: "خطا در ثبت سفارش، لطفا دوباره تلاش کنید",
+        type: "error",
+      });
+    }
+  };
 
   return (
     <div
@@ -76,83 +142,102 @@ export default function CheckoutFormPopup({
         if (e.target === e.currentTarget) onClose?.();
       }}
     >
-      <div className={styles.modal} role="dialog" aria-modal="true">
-        <div className={styles.header}>
-          <h2 className={styles.title}>اطلاعات ارسال سفارش</h2>
-          <button type="button" className={styles.closeBtn} onClick={onClose}>
-            ×
-          </button>
+      {code ? (
+        <Code phone={dataForm.phone} onSuccess={handleLoginSuccess} />
+      ) : (
+        <div className={styles.modal} role="dialog" aria-modal="true">
+          <div className={styles.header}>
+            <h2 className={styles.title}>اطلاعات ارسال سفارش</h2>
+            <button type="button" className={styles.closeBtn} onClick={onClose}>
+              ×
+            </button>
+          </div>
+
+          <form className={styles.form} onSubmit={handleSubmit}>
+            <div className={styles.info}>
+              <div
+                className={`${styles.container} ${
+                  dataForm.firstname ? styles.filled : ""
+                }`}
+              >
+                <input
+                  className={styles.input}
+                  type="text"
+                  name="firstname"
+                  value={dataForm.firstname || ""}
+                  onChange={handleChange}
+                />
+
+                <label className={styles.label}>نام</label>
+              </div>
+
+              <div
+                className={`${styles.container} ${
+                  dataForm.lastname ? styles.filled : ""
+                }`}
+              >
+                <input
+                  className={styles.input}
+                  type="text"
+                  name="lastname"
+                  value={dataForm.lastname || ""}
+                  onChange={handleChange}
+                />
+                <label className={styles.label}>نام خانوادگی</label>
+              </div>
+
+              <div
+                className={`${styles.container} ${
+                  dataForm.phone ? styles.filled : ""
+                }`}
+              >
+                <input
+                  className={styles.input}
+                  type="tel"
+                  name="phone"
+                  value={dataForm.phone || ""}
+                  onChange={handleChange}
+                />
+                <label className={styles.label}>تلفن</label>
+              </div>
+
+              <div
+                className={`${styles.container} ${
+                  dataForm.postal_code ? styles.filled : ""
+                }`}
+              >
+                <input
+                  className={styles.input}
+                  type="text"
+                  name="postal_code"
+                  value={dataForm.postal_code || ""}
+                  onChange={handleChange}
+                />
+                <label className={styles.label}>کد پستی</label>
+              </div>
+            </div>
+
+            <div
+              className={`${styles.containerTextarea} ${
+                dataForm.address ? styles.filled : ""
+              }`}
+            >
+              <textarea
+                className={styles.textarea}
+                name="address"
+                value={dataForm.address || ""}
+                onChange={handleChange}
+                rows={4}
+              />
+              <label className={styles.label}>آدرس</label>
+            </div>
+
+            <button type="submit" className={styles.submitBtn}>
+              ثبت و ادامه
+            </button>
+          </form>
         </div>
-
-        <form className={styles.form} onSubmit={handleSubmit}>
-          <div className={styles.info}>
-          <div className={styles.container}>
-            <input
-              className={styles.input}
-              type="text"
-              name="firstName"
-              value={dataForm.firstName}
-              onChange={handleChange}
-              required
-            />
-            <label className={styles.label}>نام</label>
-          </div>
-
-          <div className={styles.container}>
-            <input
-              className={styles.input}
-              type="text"
-              name="lastName"
-              value={dataForm.lastName}
-              onChange={handleChange}
-              required
-            />
-            <label className={styles.label}>نام خانوادگی</label>
-          </div>
-
-          <div className={styles.container}>
-            <input
-              className={styles.input}
-              type="tel"
-              name="phone"
-              value={dataForm.phone}
-              onChange={handleChange}
-              required
-            />
-            <label className={styles.label}>تلفن</label>
-          </div>
-
-          <div className={styles.container}>
-            <input
-              className={styles.input}
-              type="text"
-              name="postalCode"
-              value={dataForm.postalCode}
-              onChange={handleChange}
-              required
-            />
-            <label className={styles.label}>کد پستی</label>
-          </div>
-          </div>
-
-          <div className={styles.containerTextarea}>
-            <textarea
-              className={styles.textarea}
-              name="address"
-              value={dataForm.address}
-              onChange={handleChange}
-              rows={4}
-              required
-            />
-            <label className={styles.label}>آدرس</label>
-          </div>
-          
-
-          <button type="submit" className={styles.submitBtn}>
-            ثبت و ادامه
-          </button>
-        </form>
-      </div>
+      )}
     </div>
   );
 }

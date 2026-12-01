@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Products, ProductImages
+from .models import Products, ProductImages, ProductVariant
 from category.serializers import CategoryChildSerializer
 
 
@@ -9,16 +9,49 @@ class ProductImageSerializer(serializers.ModelSerializer):
         fields = "__all__"
 
 
-class ProductSerializer(serializers.ModelSerializer):
+class ProductVariantSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductVariant
+        fields = [
+            "id",
+            "color",
+            "duration_months",
+            "condition",
+            "warranty",
+            "price",
+            "discount",
+            "quantity",
+            "is_active",
+        ]
 
+
+class ProductSerializer(serializers.ModelSerializer):
     images = ProductImageSerializer(many=True, read_only=True)
+    variants = ProductVariantSerializer(many=True, read_only=True)
 
     category = CategoryChildSerializer(source="category_id", read_only=True)
 
     category_id = serializers.IntegerField(write_only=True, required=False)
 
-    category_child_id = serializers.IntegerField(source="category_id.id", read_only=True)
-    category_parent_id = serializers.IntegerField(source="category_id.parent.id", read_only=True)
+    image_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        write_only=True,
+        required=False,
+        allow_empty=True
+    )
+
+    deleted_image_ids = serializers.ListField(
+        child=serializers.IntegerField(),
+        write_only=True,
+        required=False,
+        allow_empty=True
+    )
+
+    main_image_id = serializers.IntegerField(
+        write_only=True,
+        required=False,
+        allow_null=True
+    )
 
     class Meta:
         model = Products
@@ -31,6 +64,10 @@ class ProductSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
+        validated_data.pop("image_ids", None)
+        validated_data.pop("deleted_image_ids", None)
+        validated_data.pop("main_image_id", None)
+
         category_id = validated_data.pop("category_id", None)
 
         product = Products.objects.create(
@@ -41,6 +78,10 @@ class ProductSerializer(serializers.ModelSerializer):
         return product
 
     def update(self, instance, validated_data):
+        validated_data.pop("image_ids", None)
+        validated_data.pop("deleted_image_ids", None)
+        validated_data.pop("main_image_id", None)
+
         category_id = validated_data.pop("category_id", None)
 
         for attr, value in validated_data.items():

@@ -1,43 +1,108 @@
 .bodyCode {
   width: 100%;
-  /* height: 100vh; */
-  height: 200px;
-  /* background: radial-gradient(
-    circle at top,
-    #1f2933 0,
-    #1b202b 50%,
-    #020204 100%
-  ); */
+  min-height: auto;
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
+  padding: 20px;
+  box-sizing: border-box;
 }
 
 .boxContainer {
-  height: 300px;
+  width: 100%;
+  max-width: 500px;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 50px;
-  color: white;
+  gap: 30px;
+  margin: 0 auto;
+}
+
+.boxContainer h2 {
+  color: #ffffff; 
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  text-align: center;
 }
 
 .boxCodeContainer {
+  width: 100%;
   display: flex;
   flex-direction: row-reverse;
-  gap: 20px;
-  width: 100%;
-  
+  justify-content: center;
+  align-items: center;
+  gap: 15px;
+  flex-wrap: wrap;
 }
 
 .boxCodeInput {
-  background-color: white;
-  color: #020204;
   width: 60px;
   height: 60px;
-  font-size: 24px;
-  border-radius: 8px;
+  background: #f9fafb;
+  border: 1px solid #d1d5db; 
+  color: #020204;
+  border-radius: 12px;
+  outline: none;
   text-align: center;
+  font-size: 24px;
+  font-weight: bold;
+  transition: all 0.3s ease;
+}
+
+.boxCodeInput:focus {
+  border-color: #0f73b3;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(15, 115, 179, 0.15);
+}
+
+@media (max-width: 768px) {
+  .boxContainer {
+    gap: 20px;
+  }
+  .boxContainer h2 {
+    font-size: 20px;
+  }
+  .boxCodeContainer {
+    gap: 12px;
+  }
+  .boxCodeInput {
+    width: 50px;
+    height: 50px;
+    font-size: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .bodyCode {
+    padding: 10px;
+  }
+  .boxContainer {
+    gap: 15px;
+  }
+  .boxContainer h2 {
+    font-size: 18px;
+  }
+  .boxCodeContainer {
+    gap: 8px;
+  }
+  .boxCodeInput {
+    width: 42px;
+    height: 42px;
+    font-size: 18px;
+    border-radius: 10px;
+  }
+}
+
+@media (max-width: 360px) {
+  .boxCodeContainer {
+    gap: 6px;
+  }
+  .boxCodeInput {
+    width: 38px;
+    height: 38px;
+    font-size: 16px;
+    border-radius: 8px;
+  }
 }
