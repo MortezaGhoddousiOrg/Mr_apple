@@ -6,9 +6,6 @@ from django.utils import timezone
 from django.conf import settings
 from django.shortcuts import get_object_or_404, redirect
 import requests
-import httpx
-import ssl
-import urllib3
 
 from authuser.authentication import AdminJWTAuthentication, UserJWTAuthentication
 from .models import Orders, OrderItems, Payments, Cart
@@ -20,7 +17,6 @@ from .serializers import (
 )
 from catalog.models import Products, ProductVariant
 
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 
 # -------------------------------
@@ -309,6 +305,12 @@ class CreateOrder(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
+        if not settings.ZARINPAL_MERCHANT_ID or not settings.ZARINPAL_CALLBACK_URL:
+            return Response(
+                {"error": "Zarinpal is not configured. Set ZARINPAL_MERCHANT_ID and ZARINPAL_CALLBACK_URL."},
+                status=503,
+            )
+
         user = request.user
         user_id = user.id
 
@@ -386,23 +388,18 @@ class CreateOrder(APIView):
 
         data = {
             "merchant_id": settings.ZARINPAL_MERCHANT_ID,
-            "amount": int(total_amount * 10),
+            "amount": int(total_amount * settings.ZARINPAL_AMOUNT_MULTIPLIER),
             "callback_url": settings.ZARINPAL_CALLBACK_URL,
             "description": f"پرداخت سفارش شماره {order.id}",
         }
 
         try:
-            ssl_ctx = ssl.create_default_context()
-            ssl_ctx.check_hostname = False
-            ssl_ctx.verify_mode = ssl.CERT_NONE
-
-            with httpx.Client(verify=False) as client:
-                resp = client.post(
-                    "https://payment.zarinpal.com/pg/v4/payment/request.json",
-                    json=data,
-                    timeout=15,
-                )
-
+            resp = requests.post(
+                f"{settings.ZARINPAL_API_BASE_URL}/pg/v4/payment/request.json",
+                json=data,
+                timeout=15,
+            )
+            resp.raise_for_status()
             response = resp.json()
 
         except Exception as e:
@@ -423,7 +420,7 @@ class CreateOrder(APIView):
 
             return Response(
                 {
-                    "payment_url": f"https://payment.zarinpal.com/pg/StartPay/{authority}",
+                    "payment_url": f"{settings.ZARINPAL_STARTPAY_BASE_URL}/{authority}",
                     "payment_id": payment.id,
                 }
             )
@@ -486,27 +483,32 @@ class ZarinpalVerify(APIView):
         status = request.GET.get("Status")
 
         if not authority:
-            return redirect("https://mr-apple.ir/Payment?status=false")
+            return redirect(f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=false")
 
         try:
             payment = Payments.objects.select_related("order", "order__user").get(authority=authority)
         except Payments.DoesNotExist:
-            return redirect("https://mr-apple.ir/Payment?status=false")
+            return redirect(f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=false")
 
         if status != "OK":
             payment.status = "failed"
             payment.save(update_fields=["status"])
-            return redirect("https://mr-apple.ir/Payment?status=false")
+            return redirect(f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=false")
+
+        if not settings.ZARINPAL_MERCHANT_ID:
+            payment.status = "failed"
+            payment.save(update_fields=["status"])
+            return redirect(f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=false&error=configuration")
 
         verify_data = {
             "merchant_id": settings.ZARINPAL_MERCHANT_ID,
-            "amount": int(payment.order.total_amount * 10),
+            "amount": int(payment.order.total_amount * settings.ZARINPAL_AMOUNT_MULTIPLIER),
             "authority": authority,
         }
 
         try:
             response = requests.post(
-                "https://payment.zarinpal.com/pg/v4/payment/verify.json",
+                f"{settings.ZARINPAL_API_BASE_URL}/pg/v4/payment/verify.json",
                 json=verify_data,
                 timeout=15,
             )
@@ -520,7 +522,7 @@ class ZarinpalVerify(APIView):
             payment.status = "failed"
             payment.save(update_fields=["status"])
 
-            return redirect("https://mr-apple.ir/Payment?status=false")
+            return redirect(f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=false")
 
         print("Zarinpal Verify Response:", result)
 
@@ -553,12 +555,12 @@ class ZarinpalVerify(APIView):
             Cart.objects.filter(user=order.user).delete()
 
             return redirect(
-                f"https://mr-apple.ir/Payment?status=true&ref_id={payment.ref_id}"
+                f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=true&ref_id={payment.ref_id}"
             )
 
         if code == 101:
             return redirect(
-                f"https://mr-apple.ir/Payment?status=true&ref_id={payment.ref_id}"
+                f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=true&ref_id={payment.ref_id}"
             )
 
         print("Zarinpal Verify Error:", errors)
@@ -569,7 +571,7 @@ class ZarinpalVerify(APIView):
         error_code = errors.get("code", "unknown")
 
         return redirect(
-            f"https://mr-apple.ir/Payment?status=false&error={error_code}"
+            f"{settings.FRONTEND_PAYMENT_RESULT_URL}?status=false&error={error_code}"
         )
 
 

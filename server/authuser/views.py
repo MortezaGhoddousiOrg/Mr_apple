@@ -1,6 +1,7 @@
 import random
 from datetime import timedelta
 from django.utils import timezone
+from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model
 from rest_framework.views import APIView
 from rest_framework.response import Response
@@ -14,13 +15,6 @@ from .serializers import (
     VerifyCodeSerializer,
 )
 import requests
-import os
-from dotenv import load_dotenv
-
-load_dotenv()
-
-OTP_API_KEY = os.getenv("OTP_API_KEY")
-
 User = get_user_model()
 
 
@@ -33,47 +27,60 @@ class SendCodeView(APIView):
     def post(self, request):
         serializer = SendCodeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-
         phone = serializer.validated_data["phone"]
 
+        if not settings.OTP_API_KEY or not settings.OTP_TEMPLATE_ID:
+            return Response(
+                {"error": "OTP SMS provider is not configured. Set OTP_API_KEY and OTP_TEMPLATE_ID."},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
         code = str(random.randint(100000, 999999))
-        expires_at = timezone.now() + timedelta(minutes=10)
-
-        OTP.objects.filter(phone=phone).delete()
-
-        OTP.objects.create(
-            phone=phone,
-            code=code,
-            expires_at=expires_at
-        )
-
-        print("OTP:", code)
-
-        # -----------------------------------
-        # 🔥 ارسال پیامک با API رسمی sms.ir
-        # -----------------------------------
-        url = "https://api.sms.ir/v1/send/verify"
-
+        expires_at = timezone.now() + timedelta(minutes=settings.OTP_EXPIRY_MINUTES)
         payload = {
             "mobile": phone,
-            "templateId": 459529,
-            "parameters": [
-                { "name": "CODE", "value": code }
-            ]
+            "templateId": int(settings.OTP_TEMPLATE_ID),
+            "parameters": [{"name": "CODE", "value": code}],
         }
-
         headers = {
             "Content-Type": "application/json",
-            "x-api-key": OTP_API_KEY
+            "x-api-key": settings.OTP_API_KEY,
         }
 
         try:
-            response = requests.post(url, json=payload, headers=headers)
-            print("SMS.IR Response:", response.json())
-        except Exception as e:
-            print("SMS.IR Error:", e)
+            sms_response = requests.post(
+                settings.OTP_API_URL,
+                json=payload,
+                headers=headers,
+                timeout=settings.OTP_TIMEOUT_SECONDS,
+            )
+            sms_response.raise_for_status()
+            provider_result = sms_response.json() if sms_response.content else {}
+            # SMS.IR normally returns status=1 for a successful request.
+            if provider_result and provider_result.get("status") not in (None, 1, "1"):
+                return Response(
+                    {"error": "SMS provider rejected the OTP request", "provider": provider_result},
+                    status=status.HTTP_502_BAD_GATEWAY,
+                )
+        except requests.RequestException as exc:
+            return Response(
+                {"error": "Could not send OTP through SMS provider", "details": str(exc)},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        except ValueError:
+            return Response(
+                {"error": "SMS provider returned an invalid response"},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
 
-        return Response({"message": "کد ارسال شد"}, status=status.HTTP_200_OK)
+        OTP.objects.filter(phone=phone).delete()
+        OTP.objects.create(phone=phone, code=code, expires_at=expires_at)
+
+        response_data = {"message": "کد ارسال شد"}
+        if settings.DEBUG and settings.OTP_DEBUG_RETURN_CODE:
+            response_data["debug_code"] = code
+        return Response(response_data, status=status.HTTP_200_OK)
+
 # -----------------------------
 # VERIFY OTP (USER LOGIN)
 # -----------------------------
@@ -121,7 +128,7 @@ class VerifyCodeView(APIView):
             key="access_token",
             value=access_token,
             httponly=True,
-            secure=False,
+            secure=not settings.DEBUG,
             samesite="Lax",
             max_age=60 * 60 * 24 * 7,
         )
@@ -165,7 +172,7 @@ class AdminLoginView(APIView):
             key="admin_access_token",
             value=access_token,
             httponly=True,
-            secure=False,
+            secure=not settings.DEBUG,
             samesite="Lax",
             max_age=60 * 60 * 24 * 7,
         )
