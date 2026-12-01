@@ -1,9 +1,8 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework import status
-from .models import Users
 from .serializers import UserSerializer
-
+from .models import Users
 
 class UserView(APIView):
 
@@ -13,7 +12,17 @@ class UserView(APIView):
         return Response(serializer.data)
 
     def post(self, request):
-        serializer = UserSerializer(data=request.data)
+        data = request.data.copy()
+        data.pop('password', None)
+        data.pop('is_active', None)
+        data.pop('is_staff', None)
+
+        if 'role' not in data or not data['role']:
+            data['role'] = 'customer'
+        if 'status' not in data or not data['status']:
+            data['status'] = 'active'
+
+        serializer = UserSerializer(data=data)
         if serializer.is_valid():
             serializer.save()
             return Response(
@@ -40,7 +49,12 @@ class UserDetailView(APIView):
         except Users.DoesNotExist:
             return Response({"error": "User not found"}, status=404)
 
-        serializer = UserSerializer(user, data=request.data, partial=True)
+        data = request.data.copy()
+        data.pop('password', None)
+        data.pop('is_active', None)
+        data.pop('is_staff', None)
+
+        serializer = UserSerializer(user, data=data, partial=True)
         if serializer.is_valid():
             serializer.save()
             return Response({"message": "User updated", "data": serializer.data})
