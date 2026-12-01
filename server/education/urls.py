@@ -13,9 +13,19 @@ from .views import (
     # UPLOAD MAIN IMAGE
     UploadEducationImageView,
 
-    # UPLOAD GALLERY IMAGE
+    # UPLOAD GALLERY IMAGE (attached directly to an existing news_id)
     NewsGalleryUploadView,
-    TutorialGalleryUploadView,   
+
+    # 🔥 UPLOAD / DELETE GALLERY IMAGE (decoupled, no news_id needed yet)
+    UploadNewsGalleryImage,
+    DeleteNewsGalleryImage,
+
+    # UPLOAD GALLERY IMAGE (attached directly to an existing tutorial_id)
+    TutorialGalleryUploadView,
+
+    # 🔥 UPLOAD / DELETE GALLERY IMAGE (decoupled, no tutorial_id needed yet)
+    UploadTutorialGalleryImage,
+    DeleteTutorialGalleryImage,
 )
 
 urlpatterns = [
@@ -43,8 +53,24 @@ urlpatterns = [
     path("admin/upload-image/", UploadEducationImageView.as_view()),
 
     # -----------------------------
-    # UPLOAD GALLERY IMAGE
+    # UPLOAD GALLERY IMAGE (attached to an existing news item)
     # -----------------------------
     path("admin/news/<int:news_id>/gallery/upload/", NewsGalleryUploadView.as_view()),
+
+    # -----------------------------
+    # 🔥 UPLOAD / DELETE GALLERY IMAGE (decoupled - like the main image)
+    # -----------------------------
+    path("admin/news-gallery/upload/", UploadNewsGalleryImage.as_view()),
+    path("admin/news-gallery/<int:image_id>/", DeleteNewsGalleryImage.as_view()),
+
+    # -----------------------------
+    # UPLOAD GALLERY IMAGE (attached to an existing tutorial item)
+    # -----------------------------
     path("admin/tutorials/<int:tutorial_id>/gallery/upload/", TutorialGalleryUploadView.as_view()),
+
+    # -----------------------------
+    # 🔥 UPLOAD / DELETE GALLERY IMAGE (decoupled - like the main image)
+    # -----------------------------
+    path("admin/tutorial-gallery/upload/", UploadTutorialGalleryImage.as_view()),
+    path("admin/tutorial-gallery/<int:image_id>/", DeleteTutorialGalleryImage.as_view()),
 ]

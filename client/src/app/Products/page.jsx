@@ -11,6 +11,7 @@ import Image from "next/image";
 
 export default function Products({ setNotif }) {
   const [product, setProduct] = useState([]);
+  const [childCategories, setChildCategories] = useState([]);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [sort, setSort] = useState("default");
@@ -19,8 +20,12 @@ export default function Products({ setNotif }) {
   useEffect(() => {
     const axioshome = async () => {
       try {
-        const response = await api.get("/api/catalog/product/");
-        setProduct(response.data);
+        const [productResponse, categoryResponse] = await Promise.all([
+          api.get("/api/catalog/product/"),
+          api.get("/api/category/child/"),
+        ]);
+        setProduct(productResponse.data || []);
+        setChildCategories(categoryResponse.data || []);
       } catch (err) {
         console.log(err);
       }
@@ -54,7 +59,7 @@ export default function Products({ setNotif }) {
   const visibleProducts = useMemo(() => {
     let list = product.filter((item) => item.status === "active");
     if (selectedCategory !== "all") {
-      list = list.filter((item) => String(item.category?.parent?.id) === String(selectedCategory));
+      list = list.filter((item) => String(item.category?.id) === String(selectedCategory));
     }
     if (search.trim()) {
       const term = search.trim().toLocaleLowerCase("fa");
@@ -165,10 +170,35 @@ export default function Products({ setNotif }) {
           </select>
           <label><input type="checkbox" checked={warrantyOnly} onChange={(e) => setWarrantyOnly(e.target.checked)} /> فقط محصولات دارای گارانتی</label>
         </div>
-        <nav className={style.categoryNav} aria-label="دسته‌بندی محصولات">
-          <button className={selectedCategory === "all" ? style.activeCategory : ""} onClick={() => setSelectedCategory("all")}>همه محصولات</button>
-          {categories.map((category) => <button key={category.id} className={String(selectedCategory) === String(category.id) ? style.activeCategory : ""} onClick={() => setSelectedCategory(String(category.id))}>{category.title}</button>)}
-        </nav>
+        <section className={style.categoryNavigation} aria-label="دسته‌بندی محصولات">
+          <div className={style.categoryNavigationTrack}>
+            <button
+              type="button"
+              className={`${style.categoryTile} ${selectedCategory === "all" ? style.selectedCategoryTile : ""}`}
+              onClick={() => setSelectedCategory("all")}
+            >
+              <span className={style.categoryTileImage}>⌘</span>
+              <span>همه محصولات</span>
+            </button>
+            {childCategories.map((category) => (
+              <button
+                type="button"
+                key={category.id}
+                className={`${style.categoryTile} ${String(selectedCategory) === String(category.id) ? style.selectedCategoryTile : ""}`}
+                onClick={() => setSelectedCategory(String(category.id))}
+              >
+                <span className={style.categoryTileImage}>
+                  {category.image ? (
+                    <img src={`${MEDIA_URL}${category.image}`} alt="" />
+                  ) : (
+                    <span></span>
+                  )}
+                </span>
+                <span>{category.title}</span>
+              </button>
+            ))}
+          </div>
+        </section>
         {visibleProducts.length === 0 ? <div className={style.box}><h2 className={style.title}>محصولی پیدا نشد</h2><p className={style.description}>عبارت جستجو یا فیلترها را تغییر دهید.</p></div> : <div className="ref">
           {visibleCategories.map((category) => (
             <Service
