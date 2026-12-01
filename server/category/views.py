@@ -106,7 +106,20 @@ class CategoryChildDetail(APIView):
         try:
             child = CategoryChild.objects.get(id=pk)
         except CategoryChild.DoesNotExist:
+<<<<<<< Updated upstream
             return Response({"error": "Child not found"}, status=404)
+=======
+            return Response({"error": "Child category not found"}, status=404)
+
+        # Query the owning FK directly. This avoids relying on a reverse
+        # relation manager that may be affected by stale ORM state.
+        linked_products = Products.objects.filter(category_id=child)
+        if linked_products.exists():
+            return Response(
+                {"error": "Cannot delete child with existing products", "product_count": linked_products.count()},
+                status=400
+            )
+>>>>>>> Stashed changes
 
         child.delete()
         return Response({"message": "Child deleted"}, status=200)

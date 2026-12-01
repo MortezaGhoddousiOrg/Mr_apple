@@ -1,247 +1,80 @@
-"use client"
+"use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import { api } from "@/app/config";
 
-function Dashboard() {
-    const [stats, setStats] = useState({
-        daily: { sales: 0, users: 0, orders: 0 },
-        weekly: { sales: 0, users: 0, orders: 0 },
-        monthly: { sales: 0, users: 0, orders: 0 },
+export default function Dashboard() {
+  const router = useRouter();
+  const [orders, setOrders] = useState([]);
+  const [users, setUsers] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [period, setPeriod] = useState("month");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!localStorage.getItem("admin")) { router.push("/"); return; }
+    let mounted = true;
+    (async () => {
+      try {
+        const [orderRes, userRes, productRes] = await Promise.all([
+          api.get("/api/orders/admin/"),
+          api.get("/api/accounts/user/"),
+          api.get("/api/catalog/product/"),
+        ]);
+        if (!mounted) return;
+        setOrders(Array.isArray(orderRes.data) ? orderRes.data : []);
+        setUsers(Array.isArray(userRes.data) ? userRes.data : []);
+        setProducts(Array.isArray(productRes.data) ? productRes.data : []);
+      } catch (e) {
+        if (mounted) setError("دریافت اطلاعات داشبورد ناموفق بود. اتصال API و سطح دسترسی مدیر را بررسی کنید.");
+      } finally { if (mounted) setLoading(false); }
+    })();
+    return () => { mounted = false; };
+  }, [router]);
+
+  const summary = useMemo(() => {
+    const now = new Date();
+    const start = new Date(now);
+    if (period === "day") start.setHours(0,0,0,0);
+    else if (period === "week") start.setDate(now.getDate() - 7);
+    else start.setMonth(now.getMonth() - 1);
+    const current = orders.filter(o => {
+      const d = new Date(o.created_at || o.createdAt || 0);
+      return d >= start && d <= now;
     });
+    const paid = current.filter(o => ["paid","success","completed","successful"].includes(String(o.payment_status || o.status || "").toLowerCase()));
+    return { count: current.length, revenue: paid.reduce((sum,o) => sum + Number(o.total_amount || 0),0), paidCount: paid.length };
+  }, [orders, period]);
 
-    const router = useRouter();
-    
-    useEffect(() => {
-        const local = localStorage.getItem("admin");
-        if (local) {
-            router.push("/dashboard");
-        } else {
-            router.push("/");
-        }
-    }, []);
+  const money = n => new Intl.NumberFormat("fa-IR").format(n || 0) + " تومان";
+  const exportReport = () => {
+    const rows = [["Order","Date","Customer","Amount","Payment status"], ...orders.map(o => [
+      o.order_number || o.id, o.created_at || "", [o.user?.firstname,o.user?.lastname].filter(Boolean).join(" "),
+      o.total_amount || 0, o.payment_status || o.status || ""
+    ])];
+    const csv = "\\uFEFF" + rows.map(row => row.map(value => `"${String(value ?? "").replaceAll('"','""')}"`).join(",")).join("\\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8;" }));
+    const link = document.createElement("a"); link.href = url; link.download = "mr-apple-orders-report.csv"; link.click(); URL.revokeObjectURL(url);
+  };
+  const recent = [...orders].sort((a,b) => new Date(b.created_at || b.createdAt || 0) - new Date(a.created_at || a.createdAt || 0)).slice(0,6);
 
-    useEffect(() => {
-        setStats({
-            daily: { sales: 12500000, users: 45, orders: 128 },
-            weekly: { sales: 87600000, users: 312, orders: 856 },
-            monthly: { sales: 342000000, users: 1245, orders: 3421 },
-        });
-    }, []);
-
-    const formatPrice = (price) => {
-        return new Intl.NumberFormat("fa-IR").format(price) + " تومان";
-    };
-
-    const reportCards = [
-        {
-            title: "گزارش روزانه",
-            icon: "☀️",
-            color: "from-yellow-400 to-orange-500",
-            data: stats.daily,
-        },
-        {
-            title: "گزارش هفتگی",
-            icon: "📊",
-            color: "from-blue-400 to-indigo-500",
-            data: stats.weekly,
-        },
-        {
-            title: "گزارش ماهانه",
-            icon: "📈",
-            color: "from-purple-400 to-pink-500",
-            data: stats.monthly,
-        },
-    ];
-
-    return (
-        <div className="space-y-4 sm:space-y-6">
-            {/* Header */}
-            <div className="mb-4 sm:mb-8">
-                <h2 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 border-r-4 border-blue-500 pr-3 sm:pr-4">
-                    داشبورد مدیریت
-                </h2>
-                <p className="text-gray-600 mt-1 sm:mt-2 pr-3 sm:pr-8 text-sm sm:text-base">
-                    به پنل مدیریت خوش آمدید. در اینجا می‌توانید آمار و گزارش‌های خود را مشاهده کنید.
-                </p>
-            </div>
-
-            {/* کارت‌های آمار - ریسپانسیو */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
-                {reportCards.map((card, idx) => (
-                    <div
-                        key={idx}
-                        className={`bg-gradient-to-br ${card.color} rounded-2xl shadow-lg overflow-hidden transform transition-all duration-300 hover:scale-105 hover:shadow-2xl`}
-                    >
-                        <div className="px-4 sm:px-6 pt-4 sm:pt-6 pb-3 sm:pb-4">
-                            <div className="flex justify-between items-start">
-                                <div>
-                                    <span className="text-3xl sm:text-4xl">{card.icon}</span>
-                                    <h3 className="text-white text-lg sm:text-xl font-bold mt-1 sm:mt-2">
-                                        {card.title}
-                                    </h3>
-                                </div>
-                                <div className="bg-white/20 rounded-lg p-1.5 sm:p-2 backdrop-blur-sm">
-                                    <svg className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                                    </svg>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="bg-white/10 backdrop-blur-sm px-4 sm:px-6 py-3 sm:py-4">
-                            <div className="space-y-2 sm:space-y-3">
-                                <div className="flex justify-between items-center">
-                                    <span className="text-white/80 text-xs sm:text-sm">فروش کل:</span>
-                                    <span className="text-white font-bold text-sm sm:text-lg">
-                                        {formatPrice(card.data.sales)}
-                                    </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                    <span className="text-white/80 text-xs sm:text-sm">کاربران جدید:</span>
-                                    <span className="text-white font-bold text-sm sm:text-lg">
-                                        {card.data.users.toLocaleString("fa-IR")} نفر
-                                    </span>
-                                </div>
-                                <div className="flex justify-between items-center">
-                                    <span className="text-white/80 text-xs sm:text-sm">سفارشات:</span>
-                                    <span className="text-white font-bold text-sm sm:text-lg">
-                                        {card.data.orders.toLocaleString("fa-IR")} عدد
-                                    </span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div className="px-4 sm:px-6 py-2 sm:py-3 bg-black/20">
-                            <button className="text-white text-xs sm:text-sm hover:text-white/80 transition-colors flex items-center gap-1">
-                                مشاهده جزئیات
-                                <svg className="w-3 h-3 sm:w-4 sm:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                ))}
-            </div>
-
-            {/* بخش دوم - ریسپانسیو */}
-            <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 sm:gap-6 mt-4 sm:mt-8">
-                {/* نمودار فروش */}
-                <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 border border-gray-100">
-                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 sm:gap-0 mb-4">
-                        <h3 className="text-base sm:text-lg font-bold text-gray-800">نمودار فروش</h3>
-                        <select className="text-sm border rounded-lg px-3 py-1 bg-gray-50 w-full sm:w-auto">
-                            <option>روزانه</option>
-                            <option>هفتگی</option>
-                            <option>ماهانه</option>
-                        </select>
-                    </div>
-                    <div className="h-48 sm:h-64 flex items-center justify-center bg-gray-50 rounded-lg">
-                        <div className="text-center text-gray-400">
-                            <svg className="w-12 h-12 sm:w-16 sm:h-16 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                            </svg>
-                            <p className="text-sm sm:text-base">نمودار فروش در حال بارگذاری...</p>
-                        </div>
-                    </div>
-                </div>
-
-                {/* آخرین فعالیت‌ها */}
-                <div className="bg-white rounded-2xl shadow-lg p-4 sm:p-6 border border-gray-100">
-                    <h3 className="text-base sm:text-lg font-bold text-gray-800 mb-4">آخرین فعالیت‌ها</h3>
-                    <div className="space-y-3 sm:space-y-4">
-                        <div className="flex items-start gap-3 p-2 sm:p-3 hover:bg-gray-50 rounded-lg transition">
-                            <div className="w-2 h-2 bg-green-500 rounded-full mt-2 flex-shrink-0"></div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm text-gray-800 truncate">سفارش جدید با شماره #12345 ثبت شد</p>
-                                <p className="text-xs text-gray-500">۲ دقیقه پیش</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3 p-2 sm:p-3 hover:bg-gray-50 rounded-lg transition">
-                            <div className="w-2 h-2 bg-blue-500 rounded-full mt-2 flex-shrink-0"></div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm text-gray-800 truncate">کاربر جدیدی ثبت نام کرد</p>
-                                <p className="text-xs text-gray-500">۱۵ دقیقه پیش</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3 p-2 sm:p-3 hover:bg-gray-50 rounded-lg transition">
-                            <div className="w-2 h-2 bg-yellow-500 rounded-full mt-2 flex-shrink-0"></div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm text-gray-800 truncate">محصول جدید به فروشگاه اضافه شد</p>
-                                <p className="text-xs text-gray-500">۱ ساعت پیش</p>
-                            </div>
-                        </div>
-                        <div className="flex items-start gap-3 p-2 sm:p-3 hover:bg-gray-50 rounded-lg transition">
-                            <div className="w-2 h-2 bg-purple-500 rounded-full mt-2 flex-shrink-0"></div>
-                            <div className="flex-1 min-w-0">
-                                <p className="text-sm text-gray-800 truncate">گزارش ماهانه آماده دانلود است</p>
-                                <p className="text-xs text-gray-500">۳ ساعت پیش</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            {/* دسترسی سریع - ریسپانسیو */}
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-2xl p-4 sm:p-6 mt-4 sm:mt-6">
-                <h3 className="text-base sm:text-lg font-bold text-gray-800 mb-3 sm:mb-4">دسترسی سریع</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
-                    <button className="bg-white hover:bg-blue-600 text-gray-700 hover:text-white px-3 sm:px-4 py-3 rounded-xl shadow-sm transition-all duration-200 flex flex-col items-center gap-1 sm:gap-2">
-                        <span className="text-2xl sm:text-3xl">👥</span>
-                        <span className="text-xs sm:text-sm font-medium text-center">مدیریت کاربران</span>
-                    </button>
-                    <button className="bg-white hover:bg-blue-600 text-gray-700 hover:text-white px-3 sm:px-4 py-3 rounded-xl shadow-sm transition-all duration-200 flex flex-col items-center gap-1 sm:gap-2">
-                        <span className="text-2xl sm:text-3xl">📦</span>
-                        <span className="text-xs sm:text-sm font-medium text-center">مدیریت محصولات</span>
-                    </button>
-                    <button className="bg-white hover:bg-blue-600 text-gray-700 hover:text-white px-3 sm:px-4 py-3 rounded-xl shadow-sm transition-all duration-200 flex flex-col items-center gap-1 sm:gap-2">
-                        <span className="text-2xl sm:text-3xl">🛒</span>
-                        <span className="text-xs sm:text-sm font-medium text-center">مدیریت سفارشات</span>
-                    </button>
-                    <button className="bg-white hover:bg-blue-600 text-gray-700 hover:text-white px-3 sm:px-4 py-3 rounded-xl shadow-sm transition-all duration-200 flex flex-col items-center gap-1 sm:gap-2">
-                        <span className="text-2xl sm:text-3xl">📊</span>
-                        <span className="text-xs sm:text-sm font-medium text-center">گزارشات</span>
-                    </button>
-                </div>
-            </div>
-
-            {/* پیشرفت‌ها - ریسپانسیو */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6 mt-4 sm:mt-6">
-                <div className="bg-white rounded-xl shadow p-4 sm:p-5">
-                    <div className="flex justify-between items-center mb-2">
-                        <span className="text-xs sm:text-sm text-gray-600">هدف فروش ماهانه</span>
-                        <span className="text-xs sm:text-sm font-bold text-gray-800">۷۵٪</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div className="bg-blue-600 h-2 rounded-full" style={{ width: "75%" }}></div>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2 truncate">۳۴۲,۰۰۰,۰۰۰ از ۴۵۶,۰۰۰,۰۰۰ تومان</p>
-                </div>
-
-                <div className="bg-white rounded-xl shadow p-4 sm:p-5">
-                    <div className="flex justify-between items-center mb-2">
-                        <span className="text-xs sm:text-sm text-gray-600">رضایت مشتریان</span>
-                        <span className="text-xs sm:text-sm font-bold text-gray-800">۸۸٪</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div className="bg-green-500 h-2 rounded-full" style={{ width: "88%" }}></div>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">بر اساس ۱,۲۴۵ نظر</p>
-                </div>
-
-                <div className="bg-white rounded-xl shadow p-4 sm:p-5">
-                    <div className="flex justify-between items-center mb-2">
-                        <span className="text-xs sm:text-sm text-gray-600">نرخ بازگشت مشتریان</span>
-                        <span className="text-xs sm:text-sm font-bold text-gray-800">۶۲٪</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                        <div className="bg-purple-500 h-2 rounded-full" style={{ width: "62%" }}></div>
-                    </div>
-                    <p className="text-xs text-gray-500 mt-2">افزایش ۵٪ نسبت به ماه قبل</p>
-                </div>
-            </div>
-        </div>
-    );
+  return <div className="space-y-6" dir="rtl">
+    <header className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
+      <div><h1 className="text-2xl md:text-3xl font-bold text-gray-900">داشبورد مدیریت</h1><p className="text-gray-500 mt-2">نمای کلی عملکرد فروشگاه بر اساس اطلاعات ثبت‌شده</p></div>
+      <select value={period} onChange={e=>setPeriod(e.target.value)} className="border rounded-xl bg-white px-4 py-2"><option value="day">امروز</option><option value="week">۷ روز اخیر</option><option value="month">۳۰ روز اخیر</option></select>
+    </header>
+    {error && <div role="alert" className="rounded-xl bg-red-50 text-red-700 p-4">{error}</div>}
+    {loading ? <div className="p-12 text-center text-gray-500">در حال دریافت آمار...</div> : <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {[["درآمد پرداخت‌شده",money(summary.revenue),"💳"],["سفارش‌های بازه",summary.count.toLocaleString("fa-IR"),"🛒"],["کاربران",users.length.toLocaleString("fa-IR"),"👥"],["محصولات",products.length.toLocaleString("fa-IR"),"📦"]].map(([label,value,icon])=><article key={label} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5"><div className="flex justify-between"><span className="text-gray-500">{label}</span><span className="text-2xl">{icon}</span></div><p className="text-2xl font-bold text-gray-900 mt-4">{value}</p></article>)}
+      </div>
+      <section className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+        <div className="p-5 flex justify-between items-center"><h2 className="font-bold text-lg">گزارش سفارش‌ها</h2><div className="flex gap-3"><button onClick={exportReport} className="text-sm text-emerald-700">خروجی CSV گزارش</button><button onClick={()=>router.push("/dashboard")} className="text-sm text-blue-600">مدیریت سفارش‌ها</button></div></div>
+        {recent.length ? <div className="overflow-x-auto"><table className="w-full text-sm text-right"><thead className="bg-gray-50 text-gray-500"><tr><th className="p-4">شماره سفارش</th><th className="p-4">مشتری</th><th className="p-4">مبلغ</th><th className="p-4">وضعیت پرداخت</th></tr></thead><tbody>{recent.map(o=><tr key={o.id} className="border-t"><td className="p-4 font-medium">{o.order_number || `#${o.id}`}</td><td className="p-4">{[o.user?.firstname,o.user?.lastname].filter(Boolean).join(" ") || o.user?.phone || "—"}</td><td className="p-4">{money(o.total_amount)}</td><td className="p-4">{o.payment_status || o.status || "نامشخص"}</td></tr>)}</tbody></table></div> : <p className="p-8 text-center text-gray-500">هنوز سفارشی ثبت نشده است.</p>}
+      </section>
+      <div className="grid sm:grid-cols-3 gap-4"><div className="rounded-2xl bg-slate-900 text-white p-5"><p className="text-slate-300 text-sm">سفارش‌های پرداخت‌شده در بازه</p><p className="text-2xl font-bold mt-2">{summary.paidCount.toLocaleString("fa-IR")}</p></div><div className="rounded-2xl bg-white border p-5"><p className="text-gray-500 text-sm">میانگین مبلغ سفارش پرداخت‌شده</p><p className="text-xl font-bold mt-2">{money(summary.paidCount ? summary.revenue/summary.paidCount : 0)}</p></div><div className="rounded-2xl bg-white border p-5"><p className="text-gray-500 text-sm">موجودی کل محصولات (تعداد)</p><p className="text-xl font-bold mt-2">{products.reduce((n,p)=>n+Number(p.quantity||0),0).toLocaleString("fa-IR")}</p></div></div>
+    </>}
+  </div>;
 }
-
-export default Dashboard;

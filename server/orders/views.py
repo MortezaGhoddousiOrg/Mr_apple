@@ -468,6 +468,7 @@ class AdminOrderListView(APIView):
                 })
                 total_quantity += item.quantity
 
+<<<<<<< Updated upstream
             data.append({
                 "id": order.id,
                 "order_number": f"ORD-{order.created_at.strftime('%Y%m%d')}-{order.id:04d}",
@@ -497,6 +498,37 @@ class AdminOrderListView(APIView):
                 "shipped_at": getattr(order, "shipped_at", None),
                 "delivered_at": getattr(order, "delivered_at", None),
             })
+=======
+            data.append(
+                {
+                    "id": order.id,
+                    "created_at": order.created_at,
+                    "order_number": f"ORD-{order.created_at.strftime('%Y%m%d')}-{order.id:04d}",
+                    "user": {
+                        "id": order.user.id,
+                        "firstname": order.user.firstname,
+                        "lastname": order.user.lastname,
+                        "phone": order.user.phone,
+                        "email": order.user.email,
+                        "postal_code": order.user.postal_code,
+                        "address": order.user.address,
+                    },
+                    "items": items,
+                    "total_amount": order.total_amount,
+                    "total_quantity": total_quantity,
+                    "status": order.status,
+                    "product_status": order.product_status,
+                    "payment_status": (
+                        order.payments.last().status if order.payments.exists() else "failed"
+                    ),
+                    "payment_method": "online",
+                    "shipping_address": {
+                        "postal_code": getattr(order, "shipping_postal_code", None),
+                        "address": getattr(order, "shipping_address", None),
+                    },
+                }
+            )
+>>>>>>> Stashed changes
 
         return Response(data, status=200)
 

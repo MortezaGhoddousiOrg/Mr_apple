@@ -251,6 +251,7 @@ export default function Header() {
     { name: "ارتباط با ما", path: "/ContactUs" },
     { name: "درباره ما", path: "/AboutUs" },
     { name: "آموزش", path: "/Training" },
+    { name: "ساخت اپل آیدی", path: "/AppleID" },
     { name: "خدمات نرم افزار", path: "/Category/خدمات نرم افزار" },
   ];
 

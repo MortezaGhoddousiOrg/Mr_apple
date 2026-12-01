@@ -1,7 +1,7 @@
 "use client";
 
 import style from "@/app/Products/page.module.css";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Service from "../Components/Service/Service";
 import { useRouter } from "next/navigation";
 import { api } from "../config";
@@ -11,6 +11,10 @@ import Image from "next/image";
 
 export default function Products({ setNotif }) {
   const [product, setProduct] = useState([]);
+  const [search, setSearch] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("all");
+  const [sort, setSort] = useState("default");
+  const [warrantyOnly, setWarrantyOnly] = useState(false);
 
   useEffect(() => {
     const axioshome = async () => {
@@ -46,6 +50,31 @@ export default function Products({ setNotif }) {
       return acc;
     }, {}),
   );
+
+  const visibleProducts = useMemo(() => {
+    let list = product.filter((item) => item.status === "active");
+    if (selectedCategory !== "all") {
+      list = list.filter((item) => String(item.category?.parent?.id) === String(selectedCategory));
+    }
+    if (search.trim()) {
+      const term = search.trim().toLocaleLowerCase("fa");
+      list = list.filter((item) =>
+        [item.name, item.descriptions, item.product_code, item.category?.title, item.category?.parent?.title]
+          .filter(Boolean).some((value) => String(value).toLocaleLowerCase("fa").includes(term))
+      );
+    }
+    if (warrantyOnly) {
+      list = list.filter((item) => item.variants?.some((variant) => Number(variant.warranty_months) > 0));
+    }
+    if (sort === "cheap") list.sort((a, b) => Number(a.sell_price || 0) - Number(b.sell_price || 0));
+    if (sort === "expensive") list.sort((a, b) => Number(b.sell_price || 0) - Number(a.sell_price || 0));
+    return list;
+  }, [product, search, selectedCategory, sort, warrantyOnly]);
+
+  const visibleCategories = categories.map((category) => ({
+    ...category,
+    products: visibleProducts.filter((item) => item.category?.parent?.id === category.id),
+  })).filter((category) => category.products.length);
 
   return (
     <div className={style.productBody}>
@@ -128,15 +157,27 @@ export default function Products({ setNotif }) {
           </p>
         </div>
       ) : (
-        <div className="ref">
-          {categories.map((category) => (
+        <>
+        <div className={style.catalogTools}>
+          <input aria-label="جستجوی محصولات" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="جستجو بر اساس نام، مدل یا توضیحات محصول..." />
+          <select aria-label="مرتب‌سازی" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <option value="default">مرتب‌سازی پیش‌فرض</option><option value="cheap">ارزان‌ترین</option><option value="expensive">گران‌ترین</option>
+          </select>
+          <label><input type="checkbox" checked={warrantyOnly} onChange={(e) => setWarrantyOnly(e.target.checked)} /> فقط محصولات دارای گارانتی</label>
+        </div>
+        <nav className={style.categoryNav} aria-label="دسته‌بندی محصولات">
+          <button className={selectedCategory === "all" ? style.activeCategory : ""} onClick={() => setSelectedCategory("all")}>همه محصولات</button>
+          {categories.map((category) => <button key={category.id} className={String(selectedCategory) === String(category.id) ? style.activeCategory : ""} onClick={() => setSelectedCategory(String(category.id))}>{category.title}</button>)}
+        </nav>
+        {visibleProducts.length === 0 ? <div className={style.box}><h2 className={style.title}>محصولی پیدا نشد</h2><p className={style.description}>عبارت جستجو یا فیلترها را تغییر دهید.</p></div> : <div className="ref">
+          {visibleCategories.map((category) => (
             <Service
               key={category.id}
               title={category.title}
               button="بیشتر"
               setNotif={setNotif}
               onMoreClick={() => router.push(`/Category/${category.title}`)}
-              data={category.products.slice(0, 6).map((item) => ({
+              data={category.products.map((item) => ({
                 id: item.id,
                 image: `${MEDIA_URL}${
                   item.images?.find((img) => img.is_main)?.image ||
@@ -152,7 +193,8 @@ export default function Products({ setNotif }) {
               }))}
             />
           ))}
-        </div>
+        </div>}
+        </>
       )}
     </div>
   );

@@ -1,0 +1,13 @@
+# Mr Apple Django backend dependencies
+# Recommended: Python 3.11 on Windows 10
+
+Django==5.1.6
+djangorestframework==3.16.1
+django-cors-headers==4.7.0
+djangorestframework-simplejwt==5.5.1
+python-dotenv==1.1.1
+psycopg2-binary==2.9.10
+Pillow==11.1.0
+requests==2.32.3
+httpx==0.28.1
+urllib3==2.3.0

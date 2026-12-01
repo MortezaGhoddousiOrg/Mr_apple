@@ -11,14 +11,14 @@ export default function Dashboard() {
       img: "/image-dashboard/titanium.png",
     },
     {
-      value: "A19 Pro",
-      label: "تراشه دوگانه سریع‌تر",
+      value: "نسل جدید تراشه",
+      label: "عملکرد قدرتمندتر",
       id: "a19-pro-chip",
       img: "/image-dashboard/chip.png",
     },
     {
-      value: "48 مگاپیکسل",
-      label: "سیستم دوربین پیشرفته",
+      value: "دوربین پیشرفته",
+      label: "ثبت جزئیات بیشتر",
       id: "advanced-camera",
       img: "/image-dashboard/camera.png",
     },
@@ -40,7 +40,7 @@ export default function Dashboard() {
   return (
     <section className={style.dashboardSection}>
       <div className={style.dashboarContainer}>
-        <h1 className={style.dashboarTitle}>iPhone 17 Pro</h1>
+        <h1 className={style.dashboarTitle}>iPhone 18 Pro</h1>
 
         <p className={style.dashboarDescription}>
           با طراحی بی‌نظیر و بدنه‌ای از جنس تیتانیوم درجه یک، تراشه قدرتمند
