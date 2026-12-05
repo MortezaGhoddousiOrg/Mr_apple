@@ -2,10 +2,13 @@
 
 import { useState, useEffect, Fragment, useRef } from "react";
 import Image from "next/image";
-import { api, MEDIA_URL } from "@/app/config";
+import { api, MEDIA_URL, CLIENT_URL } from "@/app/config";
 import Button from "../../Button";
 import AddProduct from "./AddProduct";
 import { useNotification } from "@/app/Context/NotificationContext";
+
+const getClientProductUrl = (product) =>
+  `${CLIENT_URL}/ProductDetail/${product.id}`;
 
 function Products() {
   const { setNotif } = useNotification();
@@ -505,6 +508,28 @@ function Products() {
                         </td>
                         <td className="px-6 py-4">
                           <div className="flex gap-2">
+                            <a
+                              href={getClientProductUrl(product)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-emerald-500 hover:text-emerald-700 transition p-1"
+                              title="مشاهده در سایت"
+                            >
+                              <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="h-5 w-5"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                                strokeWidth={2}
+                              >
+                                <path
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                  d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+                                />
+                              </svg>
+                            </a>
                             <button
                               onClick={() => handleEdit(product)}
                               disabled={editLoading}
@@ -613,6 +638,14 @@ function Products() {
                       </div>
                     </div>
                     <div className="flex gap-2 mt-4 pt-3 border-t border-gray-50">
+                      <a
+                        href={getClientProductUrl(product)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex-1 bg-emerald-50 text-emerald-600 py-2 rounded-xl text-sm font-medium text-center"
+                      >
+                        مشاهده در سایت
+                      </a>
                       <button
                         onClick={() => handleEdit(product)}
                         className="flex-1 bg-blue-50 text-blue-600 py-2 rounded-xl text-sm font-medium"

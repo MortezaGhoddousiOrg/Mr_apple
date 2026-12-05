@@ -10,6 +10,14 @@ export const api = axios.create({
 
 export const MEDIA_URL = BASE_URL;
 
+// آدرس سایت مشتریان (برای دکمه «مشاهده در سایت»)
+export const CLIENT_URL = (
+  process.env.NEXT_PUBLIC_CLIENT_URL ||
+  (process.env.NODE_ENV === "production"
+    ? "https://mr-apple.ir"
+    : "http://localhost:3000")
+).replace(/\/+$/, "");
+
 api.interceptors.request.use(
   (config) => {
     const token = document.cookie

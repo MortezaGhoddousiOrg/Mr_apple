@@ -1,8 +1,10 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import style from "@/app/Components/Dashboard/Dashboard.module.css";
 
 export default function Dashboard() {
+  const router = useRouter();
   const cards = [
     {
       value: "بدنه تیتانیوم",
@@ -24,17 +26,10 @@ export default function Dashboard() {
     },
   ];
 
-  const scrollToSection = (id) => {
-    if (typeof document === "undefined") return;
-
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-        inline: "nearest",
-      });
-    }
+  // این کارت‌ها قبلاً به المان‌هایی اسکرول می‌کردند که در صفحه وجود نداشت؛
+  // حالا کاربر را به دسته‌بندی آیفون می‌برند.
+  const goToCategory = () => {
+    router.push("/Category/آیفون");
   };
 
   return (
@@ -53,7 +48,7 @@ export default function Dashboard() {
           <div
             className={style.card}
             key={index}
-            onClick={() => scrollToSection(item.id)}
+            onClick={goToCategory}
           >
             <div
               className={style.cardBg}

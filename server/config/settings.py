@@ -25,6 +25,7 @@ INSTALLED_APPS = [
     'category',
     'authuser',
     'education',
+    'appleid',
 
     # Third-party
     'rest_framework',

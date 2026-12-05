@@ -10,6 +10,7 @@ import Users from "./Users/Users";
 import Orders from "./Orders/Orders";
 import Category from "./Category/Category";
 import Education from "./Trinning/Education";
+import AppleIDRequests from "./AppleID/AppleIDRequests";
 
 export default function SideBar({ setRendered, isSidebarOpen, closeSidebar }) {
   const router = useRouter();
@@ -24,6 +25,7 @@ export default function SideBar({ setRendered, isSidebarOpen, closeSidebar }) {
     { name: "سفارشات", icon: "🛒" },
     { name: "دسته‌بندی‌ها", icon: "🗂️" },
     { name: "مقالات", icon: "📰" }, 
+    { name: "اپل آیدی", icon: "🍎" },
   ];
 
   const user = {
@@ -54,6 +56,9 @@ export default function SideBar({ setRendered, isSidebarOpen, closeSidebar }) {
       case "مقالات":
         setRendered(<Education />);
         break;  
+      case "اپل آیدی":
+        setRendered(<AppleIDRequests />);
+        break;
       default:
         setRendered(<Dashboard />);
     }
