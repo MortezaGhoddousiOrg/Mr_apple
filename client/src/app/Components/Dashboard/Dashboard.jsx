@@ -29,7 +29,7 @@ export default function Dashboard() {
   // این کارت‌ها قبلاً به المان‌هایی اسکرول می‌کردند که در صفحه وجود نداشت؛
   // حالا کاربر را به دسته‌بندی آیفون می‌برند.
   const goToCategory = () => {
-    router.push("/Category/آیفون");
+    router.push("/Category/محصولات اپل");
   };
 
   return (

@@ -11,8 +11,8 @@ const infoSectionsData = [
     title: "طراحی یکپارچه آلومینیومی",
     description: "آماده اجرای پروژه‌های سنگین و پردازش‌های حرفه‌ای.",
     imageSrc: "/image-infosection/IMG_SEGMENT_20260513_144204.png",
-    buyLink: "/ProductDetail/1",
-    moreLink: "/Category/مک بوک",
+    buyLink: "/Category/محصولات اپل",
+    moreLink: "/Category/محصولات اپل",
   },
   {
     id: 2,
@@ -20,8 +20,8 @@ const infoSectionsData = [
     description:
       "طراحی هوشمند و عملکرد پایدار برای کار، سرگرمی و ارتباطات روزانه.",
     imageSrc: "/image-infosection/IMG_SEGMENT_20260513_144209.png",
-    buyLink: "/ProductDetail/1",
-    moreLink: "/Category/آیفون",
+    buyLink: "/Category/محصولات اپل",
+    moreLink: "/Category/محصولات اپل",
   },
 ];
 
